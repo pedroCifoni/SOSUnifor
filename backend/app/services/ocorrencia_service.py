@@ -36,8 +36,10 @@ PADRAO_URL_ANEXO = re.compile(
     r"/arquivos/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|mp4))$"
 )
 # Chamados de manutenção vão para o técnico; SOS e denúncias, para a segurança.
-PERFIL_RESPONSAVEL_POR_TIPO = {"manutencao": "tecnico"}
-PERFIL_RESPONSAVEL_PADRAO = "seguranca"
+# Quem pode receber cada tipo: manutenção vai a um técnico ou à Equipe de Segurança (quando não há
+# técnico disponível ou o problema envolve risco); SOS e denúncias só à Segurança.
+PERFIS_RESPONSAVEIS_POR_TIPO = {"manutencao": ("tecnico", "seguranca")}
+PERFIS_RESPONSAVEIS_PADRAO = ("seguranca",)
 
 TITULO_NOVA_OCORRENCIA = {"sos": "SOS acionado", "manutencao": "Novo chamado de manutenção", "denuncia": "Nova denúncia"}
 DESCRICAO_DO_STATUS = {
@@ -235,7 +237,7 @@ class OcorrenciaService:
         dados=campos(tipo_ocorrencia="resultado.tipo", responsavel_id="resultado.responsavel_id", status="resultado.status"),
     )
     def encaminhar(self, ocorrencia_id: UUID, dados: EncaminhamentoEntrada, administrador: Usuario) -> OcorrenciaResposta:
-        """O administrador encaminha manutenção para um técnico e SOS/denúncia para a Equipe de Segurança."""
+        """O administrador encaminha manutenção a um técnico ou à Segurança; SOS e denúncia só à Equipe de Segurança."""
         ocorrencia = self.ocorrencias.buscar_por_id(ocorrencia_id)
         if ocorrencia is None:
             raise NaoEncontradoErro("Ocorrência não encontrada.")
@@ -243,11 +245,11 @@ class OcorrenciaService:
             responsavel = self.usuarios.buscar_por_id(UUID(dados.responsavel_id))
         except ValueError:
             responsavel = None
-        perfil_esperado = PERFIL_RESPONSAVEL_POR_TIPO.get(ocorrencia.tipo, PERFIL_RESPONSAVEL_PADRAO)
-        if responsavel is None or not responsavel.ativo or responsavel.tipo_usuario != perfil_esperado:
-            if perfil_esperado == "tecnico":
-                raise RegraDeNegocioErro("Chamados de manutenção devem ser encaminhados a um técnico ativo.")
-            raise RegraDeNegocioErro("Responsável da segurança inválido.")
+        perfis_aceitos = PERFIS_RESPONSAVEIS_POR_TIPO.get(ocorrencia.tipo, PERFIS_RESPONSAVEIS_PADRAO)
+        if responsavel is None or not responsavel.ativo or responsavel.tipo_usuario not in perfis_aceitos:
+            if ocorrencia.tipo == "manutencao":
+                raise RegraDeNegocioErro("Chamados de manutenção devem ser encaminhados a um técnico ou à Equipe de Segurança.")
+            raise RegraDeNegocioErro("SOS e denúncias devem ser encaminhados a alguém ativo da Equipe de Segurança.")
 
         ocorrencia.responsavel_id = responsavel.id
         ocorrencia.status = "aguardando_aceite"

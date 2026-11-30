@@ -77,7 +77,7 @@ export const STATUS_LABEL: Record<StatusOcorrencia, string> = {
 
 export const ENCAMINHAR_LABEL: Record<TipoOcorrencia, string> = {
   sos: 'Encaminhar Patrulha',
-  manutencao: 'Encaminhar ao Técnico',
+  manutencao: 'Encaminhar Atendimento',
   denuncia: 'Encaminhar para Análise',
 }
 
@@ -85,4 +85,23 @@ export const TIPO_LABEL: Record<TipoOcorrencia, string> = {
   sos: 'Alerta SOS',
   manutencao: 'Manutenção',
   denuncia: 'Denúncia',
+}
+
+/** Um grupo de pessoas que podem receber a ocorrência (vira um <optgroup> na seleção). */
+export interface GrupoDestino {
+  rotulo: string
+  pessoas: { id: string; nome: string }[]
+}
+
+/**
+ * Quem pode receber cada tipo (espelha PERFIS_RESPONSAVEIS_POR_TIPO da API):
+ * manutenção vai a um técnico ou à Equipe de Segurança; SOS e denúncia, só à Segurança.
+ */
+export function gruposDeDestino(
+  tipo: TipoOcorrencia,
+  tecnicos: { id: string; nome: string }[],
+  segurancas: { id: string; nome: string }[],
+): GrupoDestino[] {
+  const seguranca = { rotulo: 'Equipe de Segurança', pessoas: segurancas }
+  return tipo === 'manutencao' ? [{ rotulo: 'Técnicos', pessoas: tecnicos }, seguranca] : [seguranca]
 }

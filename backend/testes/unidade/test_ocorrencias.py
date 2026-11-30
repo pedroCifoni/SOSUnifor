@@ -76,3 +76,31 @@ def test_anexo_de_outra_ocorrencia_nao_pode_ser_reaproveitado(client: TestClient
         ).status_code == 400
     finally:
         (PASTA_ARQUIVOS / nome_armazenado).unlink(missing_ok=True)
+
+
+def test_manutencao_vai_ao_tecnico_ou_a_seguranca_e_sos_so_a_seguranca(client: TestClient, criar_usuario) -> None:
+    criar_usuario("autor.enc@edu.unifor.br")
+    tecnico = criar_usuario("tecnico.enc@unifor.br", perfil="tecnico")
+    seguranca = criar_usuario("seguranca.enc@unifor.br", perfil="seguranca")
+    autor = token_de(client, "autor.enc@edu.unifor.br", "senha123")
+    admin = token_de(client, "admin@unifor.br")
+
+    def encaminhar(ocorrencia: dict, responsavel) -> int:
+        return client.patch(
+            f"/ocorrencias/{ocorrencia['id']}/encaminhar",
+            headers=_cabecalho(admin),
+            json={"responsavelId": str(responsavel.id)},
+        ).status_code
+
+    assert encaminhar(_criar(client, autor, tipo="manutencao"), tecnico) == 200
+    manutencao = _criar(client, autor, tipo="manutencao")
+    assert encaminhar(manutencao, seguranca) == 200
+    # Quem recebeu vê o chamado e pode aceitá-lo.
+    token_seguranca = token_de(client, "seguranca.enc@unifor.br", "senha123")
+    assert client.patch(
+        f"/ocorrencias/{manutencao['id']}/status", headers=_cabecalho(token_seguranca), json={"status": "em_atendimento"}
+    ).status_code == 200
+
+    sos = _criar(client, autor, tipo="sos")
+    assert encaminhar(sos, tecnico) == 400
+    assert encaminhar(sos, seguranca) == 200

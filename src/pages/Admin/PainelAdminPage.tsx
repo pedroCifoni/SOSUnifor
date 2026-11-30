@@ -5,7 +5,7 @@ import { useNotificacoes } from '@/hooks/useNotificacoes'
 import { useOcorrenciasPaginadas } from '@/hooks/useOcorrenciasPaginadas'
 import { useResumoOcorrencias } from '@/hooks/useResumoOcorrencias'
 import { useToast } from '@/hooks/useToast'
-import { ENCAMINHAR_LABEL, TIPO_LABEL, type Ocorrencia } from '@/models/ocorrencia'
+import { ENCAMINHAR_LABEL, TIPO_LABEL, gruposDeDestino, type Ocorrencia } from '@/models/ocorrencia'
 import type { Usuario } from '@/models/usuario'
 import { ocorrenciaService } from '@/services/ocorrenciaService'
 import { usuarioService } from '@/services/usuarioService'
@@ -58,8 +58,8 @@ export function PainelAdminPage() {
       toast.sucesso('Ocorrência encaminhada.')
       setSelecionada(null)
       recarregarTudo()
-    } catch {
-      toast.erro('Não foi possível encaminhar a ocorrência.')
+    } catch (erro) {
+      toast.erro(erro instanceof Error ? erro.message : 'Não foi possível encaminhar a ocorrência.')
     }
   }
 
@@ -70,7 +70,7 @@ export function PainelAdminPage() {
       .sort((a, b) => Number(b.tipo === 'sos') - Number(a.tipo === 'sos'))
   }, [sosPendentes, pendentes.itens])
   const carregandoFila = pendentes.itens === null || sosPendentes === null
-  const destinosDaOcorrencia = selecionada?.tipo === 'manutencao' ? tecnicos : segurancas
+  const destinosDaOcorrencia = selecionada ? gruposDeDestino(selecionada.tipo, tecnicos, segurancas) : []
 
   const cards = [
     {

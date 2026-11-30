@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BellRing, FileText, MapPin, Navigation, ShieldAlert, Wrench, X, type LucideIcon } from 'lucide-react'
+import { BellRing, ChevronDown, FileText, MapPin, Navigation, ShieldAlert, Wrench, X, type LucideIcon } from 'lucide-react'
 import { Timeline } from '@/components/ocorrencias/Timeline'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { ImagemAmpliavel } from '@/components/ui/ImagemAmpliavel'
-import { TIPO_LABEL, type Ocorrencia, type TipoOcorrencia } from '@/models/ocorrencia'
-import type { Usuario } from '@/models/usuario'
+import { TIPO_LABEL, type GrupoDestino, type Ocorrencia, type TipoOcorrencia } from '@/models/ocorrencia'
 import { dataHora } from '@/utils/format'
 import { http } from '@/api/client'
 
@@ -18,7 +17,8 @@ interface OcorrenciaModalProps {
   ocorrencia: Ocorrencia
   onClose: () => void
   acao?: { label: string; onClick: (destinoId?: string) => void }
-  destinos?: Pick<Usuario, 'id' | 'nome'>[]
+  /** Grupos de quem pode receber a ocorrência; ausente = sem seleção de destino. */
+  destinos?: GrupoDestino[]
 }
 
 function Campo({ label, children }: { label: string; children: ReactNode }) {
@@ -65,7 +65,8 @@ function AnexoProtegido({ anexo }: { anexo: NonNullable<Ocorrencia['anexos']>[nu
 
 export function OcorrenciaModal({ ocorrencia: o, onClose, acao, destinos }: OcorrenciaModalProps) {
   const [destinoId, setDestinoId] = useState<string>('')
-  const destino = destinoId || destinos?.[0]?.id
+  const gruposComPessoas = destinos?.filter((g) => g.pessoas.length > 0) ?? []
+  const destino = destinoId || gruposComPessoas[0]?.pessoas[0]?.id
   const sos = o.tipo === 'sos'
   const Icone = ICONES[o.tipo]
 
@@ -165,21 +166,35 @@ export function OcorrenciaModal({ ocorrencia: o, onClose, acao, destinos }: Ocor
             <Timeline ocorrencia={o} />
           </section>
 
-          {acao && destinos && (
+          {acao && destinos && gruposComPessoas.length > 0 && (
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold text-brand-900">Encaminhar para</span>
-              <select
-                value={destino ?? ''}
-                onChange={(e) => setDestinoId(e.target.value)}
-                className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-brand-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-              >
-                {destinos.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.nome}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={destino ?? ''}
+                  onChange={(e) => setDestinoId(e.target.value)}
+                  className="h-11 w-full appearance-none rounded-xl border border-line bg-white px-3 pr-10 text-sm text-brand-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                >
+                  {gruposComPessoas.map((grupo) => (
+                    <optgroup key={grupo.rotulo} label={grupo.rotulo}>
+                      {grupo.pessoas.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nome}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <ChevronDown size={18} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
+              </div>
             </label>
+          )}
+
+          {acao && destinos && gruposComPessoas.length === 0 && (
+            <p role="alert" className="rounded-xl bg-sos-50 px-3 py-2 text-xs text-sos-700">
+              Ninguém disponível para receber: não há {destinos.map((g) => g.rotulo.toLowerCase()).join(' nem ')} com conta
+              ativa. Atribua o perfil em Usuários.
+            </p>
           )}
 
           {acao && (

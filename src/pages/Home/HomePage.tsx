@@ -9,7 +9,7 @@ import { useHoldPress } from '@/hooks/useHoldPress'
 import { useNotificacoes } from '@/hooks/useNotificacoes'
 import { comparar, useOcorrenciasPaginadas } from '@/hooks/useOcorrenciasPaginadas'
 import { useToast } from '@/hooks/useToast'
-import { ENCAMINHAR_LABEL, type Ocorrencia } from '@/models/ocorrencia'
+import { ENCAMINHAR_LABEL, gruposDeDestino, type Ocorrencia } from '@/models/ocorrencia'
 import type { Usuario } from '@/models/usuario'
 import { ocorrenciaService } from '@/services/ocorrenciaService'
 import { usuarioService } from '@/services/usuarioService'
@@ -214,7 +214,7 @@ export function HomePage() {
         <OcorrenciaModal
           ocorrencia={selecionada}
           onClose={() => setSelecionada(null)}
-          destinos={atendimento && selecionada.status === 'pendente' ? (selecionada.tipo === 'manutencao' ? tecnicos : segurancas) : undefined}
+          destinos={atendimento && selecionada.status === 'pendente' ? gruposDeDestino(selecionada.tipo, tecnicos, segurancas) : undefined}
           acao={
             atendimento && selecionada.status === 'pendente'
               ? { label: ENCAMINHAR_LABEL[selecionada.tipo], onClick: (destinoId) => void encaminhar(selecionada.id, destinoId) }
